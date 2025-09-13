@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three Kingdoms: Emoji Dynasty</title>
+    <!-- 
+    Three Kingdoms: Emoji Dynasty
+    A self-contained HTML/CSS/JS game demo.
+    No external files, no images, no libraries.
+    Created as a demonstration of what's possible with vanilla web technologies.
+    -->
+    <style>
+        /* --- GLOBAL STYLES & THEME --- */
+        :root {
+            --bg-color: #1a1a2e;
+            --panel-bg: #16213e;
+            --panel-header-bg: #0f3460;
+            --border-color: #e94560;
+            --text-color: #dcdcdc;
+            --highlight-color: #fca311;
+            --green-color: #4caf50;
+            --red-color: #f44336;
+            --blue-color: #2196f3;
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-size: 14px;
+        }
+
+        /* --- LAYOUT STRUCTURE --- */
+        .game-container {
+            display: grid;
+            grid-template-columns: 200px 1fr 250px;
+            grid-template-rows: 60px 1fr;
+            grid-template-areas:
+                "header header header"
+                "sidebar main right-panel";
+            height: 100vh;
+            gap: 8px;
+            padding: 8px;
+        }
+
+        .header {
+            grid-area: header;
+            background: var(--panel-bg);
+            border-bottom: 2px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .sidebar {
+            grid-area: sidebar;
+            background: var(--panel-bg);
+            border-right: 2px solid var(--border-color);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .main-content {
+            grid-area: main;
+            background: rgba(0,0,0,0.2);
+            overflow: auto;
+            padding: 15px;
+            border: 1px solid #0f3460;
+        }
+
+        .right-panel {
+            grid-area: right-panel;
+            background: var(--panel-bg);
+            border-left: 2px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- UI COMPONENTS --- */
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-header-bg);
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+
+        .panel-header {
+            background: var(--panel-header-bg);
+            color: var(--highlight-color);
+            padding: 8px 12px;
+            font-weight: bold;
+            border-bottom: 1px solid var(--border-color);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .panel-content {
+            padding: 12px;
+        }
+
+        button, .btn {
+            background-color: var(--panel-header-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            padding: 10px 15px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+            width: 100%;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        button:hover, .btn:hover {
+            background-color: var(--border-color);
+            color: var(--bg-color);
+        }
+
+        button:disabled {
+            background-color: #555;
+            border-color: #777;
+            cursor: not-allowed;
+        }
+
+        /* --- HEADER (RESOURCES) --- */
+        .resource-bar {
+            display: flex;
+            gap: 25px;
+            font-size: 1.2em;
+            font-weight: bold;
+            position: relative;
+        }
+        .resource-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 5px;
+        }
+        .resource-item .icon { font-size: 1.5em; }
+        .resource-item .value { min-width: 80px; text-align: right; }
+
+        /* --- SIDEBAR (NAVIGATION) --- */
+        .sidebar h2 {
+            text-align: center;
+            color: var(--highlight-color);
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        /* --- MAIN CONTENT (VIEWS) --- */
+        .game-view { display: none; }
+        .game-view.active { display: block; }
+
+        /* City View */
+        #city-view .grid-container {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 5px;
+            width: 100%;
+            height: calc(100vh - 120px);
+            aspect-ratio: 1 / 1;
+            max-height: 80vh;
+            margin: auto;
+        }
+        .city-tile {
+            background-color: rgba(0, 128, 0, 0.2);
+            border: 1px dashed #555;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 5px;
+            font-size: 12px;
+            position: relative;
+        }
+        .city-tile:hover {
+            background-color: rgba(0, 128, 0, 0.4);
+            border-style: solid;
+            border-color: var(--highlight-color);
+        }
+        .city-tile .building-emoji { font-size: 2em; }
+        .city-tile .building-name { font-weight: bold; }
+        .city-tile .building-level { color: var(--highlight-color); }
+        .city-tile .timer {
+            position: absolute;
+            bottom: 2px;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            font-size: 11px;
+        }
+
+        /* World Map View */
+        #world-map-view .grid-container {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            gap: 2px;
+            width: 100%;
+            height: calc(100vh - 120px);
+            aspect-ratio: 1 / 1;
+            max-height: 80vh;
+            margin: auto;
+        }
+        .world-tile {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            transition: transform 0.1s ease;
+        }
+        .world-tile:hover {
+            transform: scale(1.2);
+            z-index: 10;
+            outline: 2px solid var(--highlight-color);
+        }
+        .world-tile.plains { background-color: #90ee90; color: #556b2f; }
+        .world-tile.forest { background-color: #228b22; color: #006400; }
+        .world-tile.mountains { background-color: #a9a9a9; color: #696969; }
+        .world-tile.river { background-color: #87ceeb; color: #00008b; }
+        .world-tile.player-owned {
+            box-shadow: inset 0 0 0 2px var(--border-color);
+        }
+
+        /* Army View */
+        .unit-recruitment-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+        }
+        .unit-info { display: flex; align-items: center; gap: 10px; }
+        .unit-info .icon { font-size: 2em; }
+        .unit-recruitment-row input {
+            width: 60px;
+            padding: 5px;
+            background: var(--bg-color);
+            border: 1px solid var(--panel-header-bg);
+            color: var(--text-color);
+            text-align: center;
+        }
+        .unit-recruitment-row button { width: auto; padding: 5px 10px; margin: 0; }
+        .current-army-list li {
+            list-style: none;
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+        }
+
+        /* Quest View */
+        .quest-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: rgba(0,0,0,0.2);
+            border-left: 3px solid var(--blue-color);
+        }
+        .quest-item.completed {
+            border-left-color: var(--green-color);
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+        .quest-item p { margin: 0; }
+        .quest-item .reward { font-size: 0.9em; color: var(--highlight-color); margin-top: 4px; }
+
+        /* --- RIGHT PANEL (LOGS, QUEUES) --- */
+        .log-console {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 10px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            background: #000;
+        }
+        .log-message {
+            padding: 2px 0;
+            border-bottom: 1px solid #222;
+        }
+        .log-message.event { color: var(--highlight-color); }
+        .log-message.combat-win { color: var(--green-color); }
+        .log-message.combat-loss { color: var(--red-color); }
+        .log-message.resource { color: var(--blue-color); }
+
+        .queue-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .queue-item {
+            padding: 8px;
+            background: rgba(255,255,255,0.05);
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background-color: #333;
+            border: 1px solid #555;
+            margin-top: 4px;
+        }
+        .progress-bar-inner {
+            height: 100%;
+            background-color: var(--green-color);
+            width: 0%;
+            transition: width 0.5s linear;
+        }
+
+        /* --- MODAL --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            padding: 20px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .modal-close {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: var(--text-color);
+            font-size: 1.5em;
+            cursor: pointer;
+        }
+        .modal-header {
+            font-size: 1.5em;
+            color: var(--highlight-color);
+            margin-bottom: 15px;
+            border-bottom: 1px solid var(--panel-header-bg);
+            padding-bottom: 10px;
+        }
+        .modal-body .cost, .modal-body .production, .modal-body .description {
+            margin-bottom: 10px;
+        }
+        .modal-actions {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        /* --- FLOATING TEXT ANIMATION --- */
+        @keyframes float-up {
+            from { transform: translateY(0); opacity: 1; }
+            to { transform: translateY(-50px); opacity: 0; }
+        }
+        .floating-text {
+            position: absolute;
+            top: 10px;
+            animation: float-up 2s ease-out forwards;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        .floating-text.green { color: var(--green-color); }
+        .floating-text.red { color: var(--red-color); }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- TOP RESOURCE BAR -->
+        <header class="header">
+            <div class="resource-bar" id="resource-bar">
+                <div class="resource-item" id="resource-wood">
+                    <span class="icon">🌲</span>
+                    <span class="value">0</span>
+                </div>
+                <div class="resource-item" id="resource-food">
+                    <span class="icon">🌾</span>
+                    <span class="value">0</span>
+                </div>
+                <div class="resource-item" id="resource-stone">
+                    <span class="icon">🪨</span>
+                    <span class="value">0</span>
+                </div>
+                <div class="resource-item" id="resource-gold">
+                    <span class="icon">💰</span>
+                    <span class="value">0</span>
+                </div>
+                <div class="resource-item" id="resource-population">
+                    <span class="icon">👨‍👩‍👧‍👦</span>
+                    <span class="value">0 / 0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- LEFT SIDEBAR NAVIGATION -->
+        <nav class="sidebar">
+            <h2>Emoji Dynasty</h2>
+            <button class="btn" data-view="city-view">🏙️ City</button>
+            <button class="btn" data-view="world-map-view">🗺️ World</button>
+            <button class="btn" data-view="army-view">⚔️ Army</button>
+            <button class="btn" data-view="quest-view">📜 Quests</button>
+            <button class="btn" data-view="alliance-view">🤝 Alliance</button>
+            <button class="btn" data-view="leaderboard-view">🏆 Leaderboard</button>
+            <div style="margin-top: auto;">
+                <button id="save-button">💾 Save</button>
+                <button id="reset-button">🔄 Reset</button>
+            </div>
+        </nav>
+
+        <!-- MAIN CONTENT AREA -->
+        <main class="main-content">
+            <div id="city-view" class="game-view active">
+                <div class="grid-container" id="city-grid"></div>
+            </div>
+            <div id="world-map-view" class="game-view">
+                <div class="grid-container" id="world-map-grid"></div>
+            </div>
+            <div id="army-view" class="game-view">
+                <div class="panel">
+                    <div class="panel-header">Recruit Units</div>
+                    <div class="panel-content" id="recruit-units-list"></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-header">Current Army</div>
+                    <div class="panel-content">
+                        <ul class="current-army-list" id="current-army-list"></ul>
+                    </div>
+                </div>
+            </div>
+            <div id="quest-view" class="game-view">
+                <div class="panel">
+                    <div class="panel-header">Your Quests</div>
+                    <div class="panel-content" id="quest-list"></div>
+                </div>
+            </div>
+            <div id="alliance-view" class="game-view">
+                <div class="panel">
+                    <div class="panel-header">Alliance</div>
+                    <div class="panel-content">
+                        <p>The Alliance system is not yet available in this demo.</p>
+                        <p>Join forces with other lords in the full game!</p>
+                    </div>
+                </div>
+            </div>
+            <div id="leaderboard-view" class="game-view">
+                <div class="panel">
+                    <div class="panel-header">Leaderboard (Local)</div>
+                    <div class="panel-content">
+                        <h3>Your Power Score: <span id="power-score">0</span></h3>
+                        <p>Power is calculated based on your buildings, resources, and army size.</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- RIGHT PANEL -->
+        <aside class="right-panel">
+            <div class="panel" style="flex: 1; display: flex; flex-direction: column;">
+                <div class="panel-header">Construction Queue</div>
+                <div class="panel-content" id="construction-queue-list"></div>
+            </div>
+            <div class="panel" style="flex: 1; display: flex; flex-direction: column;">
+                <div class="panel-header">Recruitment Queue</div>
+                <div class="panel-content" id="recruitment-queue-list"></div>
+            </div>
+            <div class="panel" style="flex: 2; display: flex; flex-direction: column;">
+                <div class="panel-header">Event Log</div>
+                <div class="log-console" id="log-console"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- MODAL -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal-content" id="modal-content">
+            <!-- Modal content will be injected by JavaScript -->
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- GAME DATA --- //
+        const BUILDING_DATA = {
+            'farm': { name: 'Farm', emoji: '🌾', description: 'Produces Food for your troops and population.', baseProd: 1, baseCost: { wood: 50, stone: 20 }, costMultiplier: 1.5, baseTime: 10 },
+            'sawmill': { name: 'Sawmill', emoji: '🌲', description: 'Produces Wood for construction.', baseProd: 1, baseCost: { food: 30, stone: 30 }, costMultiplier: 1.5, baseTime: 10 },
+            'quarry': { name: 'Quarry', emoji: '🪨', description: 'Produces Stone for construction and upgrades.', baseProd: 1, baseCost: { wood: 40, food: 20 }, costMultiplier: 1.5, baseTime: 10 },
+            'house': { name: 'House', emoji: '🏠', description: 'Increases your maximum population.', baseProd: 10, baseCost: { wood: 60, stone: 10 }, costMultiplier: 1.8, baseTime: 15 },
+            'barracks': { name: 'Barracks', emoji: '⚔️', description: 'Allows you to recruit soldiers.', baseProd: 0, baseCost: { wood: 100, stone: 80 }, costMultiplier: 2, baseTime: 30 },
+            'market': { name: 'Market', emoji: '💰', description: 'Generates Gold over time.', baseProd: 0.1, baseCost: { wood: 120, food: 50 }, costMultiplier: 1.7, baseTime: 25 },
+            'wall': { name: 'Wall', emoji: '🧱', description: 'Increases your city\'s defense.', baseProd: 100, baseCost: { stone: 200 }, costMultiplier: 2.5, baseTime: 45 },
+            'warehouse': { name: 'Warehouse', emoji: '📦', description: 'Increases resource storage capacity.', baseProd: 1000, baseCost: { wood: 150, stone: 150 }, costMultiplier: 2.2, baseTime: 40 },
+        };
+
+        const UNIT_DATA = {
+            'militia': { name: 'Militia', emoji: '👨‍🌾', cost: { food: 20, wood: 10 }, attack: 5, defense: 3, time: 5 },
+            'spearman': { name: 'Spearman', emoji: '🪓', cost: { food: 30, wood: 20, gold: 5 }, attack: 10, defense: 15, time: 10 },
+            'archer': { name: 'Archer', emoji: '🏹', cost: { food: 25, wood: 40, gold: 10 }, attack: 15, defense: 5, time: 12 },
+            'cavalry': { name: 'Cavalry', emoji: '🐎', cost: { food: 80, gold: 30 }, attack: 25, defense: 20, time: 20 },
+        };
+
+        const QUEST_DATA = [
+            { id: 'build_farm', text: 'Build your first Farm 🌾', reward: { wood: 50, food: 50 }, condition: (gs) => gs.city.some(t => t && t.id === 'farm') },
+            { id: 'build_sawmill', text: 'Build a Sawmill 🌲', reward: { wood: 50, stone: 50 }, condition: (gs) => gs.city.some(t => t && t.id === 'sawmill') },
+            { id: 'upgrade_farm_3', text: 'Upgrade a Farm to Lv.3', reward: { food: 200 }, condition: (gs) => gs.city.some(t => t && t.id === 'farm' && t.level >= 3) },
+            { id: 'recruit_10_militia', text: 'Recruit 10 Militia 👨‍🌾', reward: { gold: 50 }, condition: (gs) => gs.army.militia >= 10 },
+            { id: 'reach_1000_wood', text: 'Stockpile 1000 Wood 🌲', reward: { stone: 200 }, condition: (gs) => gs.resources.wood >= 1000 },
+        ];
+
+        const CITY_GRID_SIZE = 6 * 6;
+        const WORLD_GRID_SIZE = 15 * 15;
+
+        // --- GAME STATE --- //
+        let gameState;
+
+        function getInitialGameState() {
+            return {
+                resources: { wood: 500, food: 500, stone: 300, gold: 100 },
+                production: { wood: 0, food: 0, stone: 0, gold: 0 },
+                capacity: { resources: 1000, population: 0 },
+                population: { current: 0, max: 0 },
+                city: Array(CITY_GRID_SIZE).fill(null),
+                world: generateWorldMap(),
+                army: { militia: 0, spearman: 0, archer: 0, cavalry: 0 },
+                queues: {
+                    construction: [],
+                    recruitment: []
+                },
+                quests: QUEST_DATA.map(q => ({ id: q.id, completed: false })),
+                lastUpdate: Date.now(),
+                lastLogin: new Date().toDateString(),
+            };
+        }
+
+        // --- GAME CORE --- //
+        function init() {
+            loadGame();
+            setupUI();
+            checkDailyBonus();
+            setInterval(gameLoop, 1000);
+            logMessage('Welcome to Emoji Dynasty! Build your empire.', 'event');
+        }
+
+        function gameLoop() {
+            const now = Date.now();
+            const delta = (now - gameState.lastUpdate) / 1000; // seconds
+            gameState.lastUpdate = now;
+
+            // 1. Process Production
+            updateResources(delta);
+
+            // 2. Process Queues
+            processConstructionQueue(delta);
+            processRecruitmentQueue(delta);
+
+            // 3. Update UI
+            updateUI();
+            
+            // 4. Check Quests
+            checkQuests();
+
+            // 5. Random Events
+            if (Math.random() < 0.001) triggerRandomEvent();
+        }
+
+        // --- STATE MANAGEMENT --- //
+        function saveGame() {
+            try {
+                localStorage.setItem('emojiDynastySave', JSON.stringify(gameState));
+                logMessage('Game saved successfully!', 'event');
+                showFloatingText('💾 Saved!', document.getElementById('save-button'), 'green');
+            } catch (e) {
+                console.error("Could not save game", e);
+                logMessage('Error: Could not save game.', 'combat-loss');
+            }
+        }
+
+        function loadGame() {
+            const savedGame = localStorage.getItem('emojiDynastySave');
+            if (savedGame) {
+                gameState = JSON.parse(savedGame);
+                // Ensure new properties are added if save is old
+                const defaultState = getInitialGameState();
+                for (const key in defaultState) {
+                    if (!(key in gameState)) {
+                        gameState[key] = defaultState[key];
+                    }
+                }
+            } else {
+                gameState = getInitialGameState();
+            }
+        }
+
+        function resetGame() {
+            if (confirm('Are you sure you want to reset all progress? This cannot be undone.')) {
+                localStorage.removeItem('emojiDynastySave');
+                gameState = getInitialGameState();
+                logMessage('Game has been reset.', 'event');
+                renderAll();
+            }
+        }
+
+        // --- PRODUCTION & RESOURCES --- //
+        function calculateProductionAndCapacity() {
+            const prod = { wood: 1, food: 1, stone: 1, gold: 0.1 };
+            let resCap = 1000;
+            let popCap = 50;
+
+            gameState.city.forEach(building => {
+                if (!building) return;
+                const data = BUILDING_DATA[building.id];
+                const level = building.level;
+                switch (building.id) {
+                    case 'farm': prod.food += data.baseProd * level * 1.5; break;
+                    case 'sawmill': prod.wood += data.baseProd * level * 1.5; break;
+                    case 'quarry': prod.stone += data.baseProd * level * 1.5; break;
+                    case 'market': prod.gold += data.baseProd * level; break;
+                    case 'house': popCap += data.baseProd * level; break;
+                    case 'warehouse': resCap += data.baseProd * level; break;
+                }
+            });
+
+            gameState.production = prod;
+            gameState.capacity.resources = resCap;
+            gameState.population.max = popCap;
+            
+            let currentPop = 0;
+            for(const unit in gameState.army) {
+                currentPop += gameState.army[unit];
+            }
+            gameState.population.current = currentPop;
+        }
+
+        function updateResources(delta) {
+            calculateProductionAndCapacity();
+            for (const res in gameState.production) {
+                const gain = gameState.production[res] * delta;
+                gameState.resources[res] = Math.min(
+                    gameState.resources[res] + gain,
+                    gameState.capacity.resources
+                );
+            }
+        }
+
+        // --- QUEUE PROCESSING --- //
+        function processConstructionQueue(delta) {
+            gameState.queues.construction.forEach(job => {
+                job.timeLeft -= delta;
+            });
+
+            const finishedJobs = gameState.queues.construction.filter(job => job.timeLeft <= 0);
+            finishedJobs.forEach(job => {
+                const tileIndex = job.tileIndex;
+                const building = gameState.city[tileIndex];
+                if (building) { // Upgrade
+                    building.level++;
+                    logMessage(`${building.emoji} ${building.name} at tile ${tileIndex + 1} upgraded to Lv.${building.level}!`, 'resource');
+                } else { // New build
+                    gameState.city[tileIndex] = {
+                        id: job.buildingId,
+                        name: BUILDING_DATA[job.buildingId].name,
+                        emoji: BUILDING_DATA[job.buildingId].emoji,
+                        level: 1
+                    };
+                    logMessage(`${BUILDING_DATA[job.buildingId].emoji} ${BUILDING_DATA[job.buildingId].name} constructed at tile ${tileIndex + 1}!`, 'resource');
+                }
+            });
+
+            if (finishedJobs.length > 0) {
+                gameState.queues.construction = gameState.queues.construction.filter(job => job.timeLeft > 0);
+                renderCityView();
+            }
+        }
+
+        function processRecruitmentQueue(delta) {
+            if (gameState.queues.recruitment.length > 0) {
+                const job = gameState.queues.recruitment[0];
+                job.timeLeft -= delta;
+                if (job.timeLeft <= 0) {
+                    gameState.army[job.unitId] += 1;
+                    job.count -= 1;
+                    job.timeLeft = job.timePerUnit;
+                    if (job.count <= 0) {
+                        gameState.queues.recruitment.shift();
+                        logMessage(`Recruitment of ${UNIT_DATA[job.unitId].name} finished.`, 'resource');
+                    }
+                    renderArmyView();
+                }
+            }
+        }
+
+        // --- UI RENDERING --- //
+        function setupUI() {
+            document.querySelectorAll('.sidebar .btn').forEach(btn => {
+                btn.addEventListener('click', () => switchView(btn.dataset.view));
+            });
+            document.getElementById('save-button').addEventListener('click', saveGame);
+            document.getElementById('reset-button').addEventListener('click', resetGame);
+            document.getElementById('modal').addEventListener('click', (e) => {
+                if (e.target.id === 'modal' || e.target.classList.contains('modal-close')) {
+                    hideModal();
+                }
+            });
+            renderAll();
+        }
+
+        function renderAll() {
+            renderCityView();
+            renderWorldMapView();
+            renderArmyView();
+            renderQuestView();
+            updateUI();
+        }
+
+        function updateUI() {
+            // Resources
+            const resBar = document.getElementById('resource-bar');
+            resBar.querySelector('#resource-wood .value').textContent = `${Math.floor(gameState.resources.wood)} / ${gameState.capacity.resources}`;
+            resBar.querySelector('#resource-food .value').textContent = `${Math.floor(gameState.resources.food)} / ${gameState.capacity.resources}`;
+            resBar.querySelector('#resource-stone .value').textContent = `${Math.floor(gameState.resources.stone)} / ${gameState.capacity.resources}`;
+            resBar.querySelector('#resource-gold .value').textContent = `${Math.floor(gameState.resources.gold)}`;
+            resBar.querySelector('#resource-population .value').textContent = `${gameState.population.current} / ${gameState.population.max}`;
+
+            // Queues
+            renderConstructionQueue();
+            renderRecruitmentQueue();
+
+            // Leaderboard
+            const powerScore = calculatePowerScore();
+            document.getElementById('power-score').textContent = powerScore;
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('.game-view').forEach(view => view.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+        }
+
+        function renderCityView() {
+            const grid = document.getElementById('city-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < CITY_GRID_SIZE; i++) {
+                const tile = document.createElement('div');
+                tile.classList.add('city-tile');
+                tile.dataset.index = i;
+
+                const building = gameState.city[i];
+                const constructionJob = gameState.queues.construction.find(j => j.tileIndex === i);
+
+                if (constructionJob) {
+                    const data = BUILDING_DATA[constructionJob.buildingId];
+                    tile.innerHTML = `
+                        <span class="building-emoji">⏳</span>
+                        <span class="building-name">${building ? 'Upgrading' : 'Constructing'}</span>
+                        <span class="building-level">${data.name}</span>
+                        <div class="timer" id="timer-c-${i}"></div>
+                    `;
+                } else if (building) {
+                    tile.innerHTML = `
+                        <span class="building-emoji">${building.emoji}</span>
+                        <span class="building-name">${building.name}</span>
+                        <span class="building-level">Lv. ${building.level}</span>
+                    `;
+                } else {
+                    tile.innerHTML = '<span>+</span><br>Empty Plot';
+                }
+                tile.addEventListener('click', () => onCityTileClick(i));
+                grid.appendChild(tile);
+            }
+        }
+
+        function renderWorldMapView() {
+            const grid = document.getElementById('world-map-grid');
+            grid.innerHTML = '';
+            gameState.world.forEach((tileData, i) => {
+                const tile = document.createElement('div');
+                tile.classList.add('world-tile', tileData.terrain);
+                if (tileData.owner === 'player') {
+                    tile.classList.add('player-owned');
+                    tile.innerHTML = '🚩';
+                } else {
+                    tile.innerHTML = tileData.emoji;
+                }
+                tile.addEventListener('click', () => onWorldTileClick(i));
+                grid.appendChild(tile);
+            });
+        }
+
+        function renderArmyView() {
+            const recruitList = document.getElementById('recruit-units-list');
+            recruitList.innerHTML = '';
+            for (const unitId in UNIT_DATA) {
+                const unit = UNIT_DATA[unitId];
+                const canRecruit = gameState.city.some(b => b && b.id === 'barracks');
+                let costHTML = Object.entries(unit.cost).map(([res, val]) => `${val} ${res.charAt(0).toUpperCase() + res.slice(1)}`).join(', ');
+                
+                const row = document.createElement('div');
+                row.classList.add('unit-recruitment-row');
+                row.innerHTML = `
+                    <div class="unit-info">
+                        <span class="icon">${unit.emoji}</span>
+                        <div>
+                            <strong>${unit.name}</strong>
+                            <div style="font-size:0.9em;">Cost: ${costHTML}</div>
+                        </div>
+                    </div>
+                    <div>
+                        <input type="number" id="recruit-amount-${unitId}" min="1" value="1">
+                        <button id="recruit-btn-${unitId}" ${!canRecruit ? 'disabled' : ''}>Recruit</button>
+                    </div>
+                `;
+                recruitList.appendChild(row);
+                if (canRecruit) {
+                    document.getElementById(`recruit-btn-${unitId}`).addEventListener('click', () => {
+                        const amount = parseInt(document.getElementById(`recruit-amount-${unitId}`).value);
+                        startRecruitment(unitId, amount);
+                    });
+                }
+            }
+            if (!gameState.city.some(b => b && b.id === 'barracks')) {
+                recruitList.innerHTML += `<p style="color: var(--red-color);">You need to build a Barracks ⚔️ to recruit units.</p>`;
+            }
+
+            const armyList = document.getElementById('current-army-list');
+            armyList.innerHTML = '';
+            for (const unitId in gameState.army) {
+                if (gameState.army[unitId] > 0) {
+                    const unit = UNIT_DATA[unitId];
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span>${unit.emoji} ${unit.name}</span> <strong>${gameState.army[unitId]}</strong>`;
+                    armyList.appendChild(li);
+                }
+            }
+        }
+
+        function renderQuestView() {
+            const questList = document.getElementById('quest-list');
+            questList.innerHTML = '';
+            QUEST_DATA.forEach(questDef => {
+                const questState = gameState.quests.find(q => q.id === questDef.id);
+                const item = document.createElement('div');
+                item.classList.add('quest-item');
+                if (questState.completed) {
+                    item.classList.add('completed');
+                }
+                let rewardText = Object.entries(questDef.reward).map(([res, val]) => `${val} ${res}`).join(', ');
+                item.innerHTML = `
+                    <p>${questDef.text}</p>
+                    <div class="reward">Reward: ${rewardText}</div>
+                `;
+                questList.appendChild(item);
+            });
+        }
+
+        function renderConstructionQueue() {
+            const queueList = document.getElementById('construction-queue-list');
+            queueList.innerHTML = '';
+            gameState.queues.construction.forEach((job, index) => {
+                const data = BUILDING_DATA[job.buildingId];
+                const building = gameState.city[job.tileIndex];
+                const action = building ? `Upgrade ${data.emoji} to Lv.${building.level + 1}` : `Build ${data.emoji}`;
+                const totalTime = job.totalTime;
+                const progress = 100 - (job.timeLeft / totalTime * 100);
+
+                const item = document.createElement('div');
+                item.classList.add('queue-item');
+                item.innerHTML = `
+                    <div>${action}</div>
+                    <div>Time left: <span id="timer-cq-${index}">${formatTime(job.timeLeft)}</span></div>
+                    <div class="progress-bar">
+                        <div class="progress-bar-inner" style="width: ${progress}%"></div>
+                    </div>
+                `;
+                queueList.appendChild(item);
+                
+                const timerEl = document.querySelector(`#timer-c-${job.tileIndex}`);
+                if (timerEl) timerEl.textContent = formatTime(job.timeLeft);
+            });
+        }
+
+        function renderRecruitmentQueue() {
+            const queueList = document.getElementById('recruitment-queue-list');
+            queueList.innerHTML = '';
+            gameState.queues.recruitment.forEach((job, index) => {
+                const data = UNIT_DATA[job.unitId];
+                const totalTime = job.timePerUnit;
+                const progress = 100 - (job.timeLeft / totalTime * 100);
+
+                const item = document.createElement('div');
+                item.classList.add('queue-item');
+                item.innerHTML = `
+                    <div>Recruiting ${job.count} x ${data.emoji} ${data.name}</div>
+                    <div>Current unit: <span id="timer-rq-${index}">${formatTime(job.timeLeft)}</span></div>
+                    <div class="progress-bar">
+                        <div class="progress-bar-inner" style="width: ${progress}%"></div>
+                    </div>
+                `;
+                queueList.appendChild(item);
+            });
+        }
+
+        // --- UI INTERACTION --- //
+        function onCityTileClick(index) {
+            const building = gameState.city[index];
+            const constructionJob = gameState.queues.construction.find(j => j.tileIndex === index);
+
+            if (constructionJob) {
+                showInfoModal('Under Construction', 'This plot is currently busy. Please wait for the task to complete.');
+                return;
+            }
+
+            if (building) { // Upgrade building
+                showUpgradeModal(building, index);
+            } else { // Build new
+                showBuildModal(index);
+            }
+        }
+
+        function onWorldTileClick(index) {
+            const tile = gameState.world[index];
+            let content = `
+                <div class="modal-header">Tile ${index} (${tile.terrain})</div>
+                <div class="modal-body">
+                    <p>A vast expanse of ${tile.terrain}.</p>
+                    <p>Defense: ${tile.defense}</p>
+                </div>
+                <div class="modal-actions">
+                    <button onclick="alert('Scouting not implemented yet.')">👁️ Scout</button>
+                    <button onclick="startAttack(${index})">⚔️ Attack</button>
+                </div>
+            `;
+            showModal(content);
+        }
+
+        // --- MODALS --- //
+        function showModal(content) {
+            const modal = document.getElementById('modal');
+            const modalContent = document.getElementById('modal-content');
+            modalContent.innerHTML = content + '<button class="modal-close">×</button>';
+            modal.classList.add('active');
+        }
+
+        function hideModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        function showInfoModal(title, message) {
+            const content = `
+                <div class="modal-header">${title}</div>
+                <div class="modal-body"><p>${message}</p></div>
+            `;
+            showModal(content);
+        }
+
+        function showBuildModal(tileIndex) {
+            let buildingOptions = '';
+            for (const id in BUILDING_DATA) {
+                const data = BUILDING_DATA[id];
+                const cost = getBuildingCost(id, 1);
+                let costStr = Object.entries(cost).map(([res, val]) => `${val} ${res}`).join(', ');
+                let canAfford = checkCanAfford(cost);
+                buildingOptions += `
+                    <div style="display:flex; justify-content: space-between; align-items:center; margin-bottom:10px; padding:5px; background:rgba(0,0,0,0.2);">
+                        <div>
+                            <strong>${data.emoji} ${data.name}</strong>
+                            <div style="font-size:0.9em;">${data.description}</div>
+                            <div style="font-size:0.9em; color: var(--highlight-color);">Cost: ${costStr}</div>
+                        </div>
+                        <button onclick="startConstruction('${id}', ${tileIndex})" ${!canAfford ? 'disabled' : ''}>Build</button>
+                    </div>
+                `;
+            }
+            const content = `
+                <div class="modal-header">Construct Building</div>
+                <div class="modal-body">${buildingOptions}</div>
+            `;
+            showModal(content);
+        }
+
+        function showUpgradeModal(building, tileIndex) {
+            const data = BUILDING_DATA[building.id];
+            const nextLevel = building.level + 1;
+            const cost = getBuildingCost(building.id, nextLevel);
+            let costStr = Object.entries(cost).map(([res, val]) => `${val} ${res}`).join(', ');
+            let canAfford = checkCanAfford(cost);
+
+            const content = `
+                <div class="modal-header">${building.emoji} ${building.name} (Lv. ${building.level})</div>
+                <div class="modal-body">
+                    <p>${data.description}</p>
+                    <p><strong>Next Level: ${nextLevel}</strong></p>
+                    <div class="cost">Upgrade Cost: ${costStr}</div>
+                </div>
+                <div class="modal-actions">
+                    <button onclick="startConstruction('${building.id}', ${tileIndex})" ${!canAfford ? 'disabled' : ''}>Upgrade</button>
+                </div>
+            `;
+            showModal(content);
+        }
+
+        // --- GAME ACTIONS --- //
+        function startConstruction(buildingId, tileIndex) {
+            if (gameState.queues.construction.length >= 2) {
+                alert("Construction queue is full!");
+                return;
+            }
+            const building = gameState.city[tileIndex];
+            const level = building ? building.level + 1 : 1;
+            const cost = getBuildingCost(buildingId, level);
+            const time = getBuildingTime(buildingId, level);
+
+            if (checkCanAfford(cost)) {
+                deductResources(cost);
+                gameState.queues.construction.push({
+                    buildingId,
+                    tileIndex,
+                    timeLeft: time,
+                    totalTime: time
+                });
+                hideModal();
+                renderCityView();
+                logMessage(`Started ${building ? 'upgrading' : 'constructing'} ${BUILDING_DATA[buildingId].name}.`, 'event');
+            } else {
+                alert("Not enough resources!");
+            }
+        }
+
+        function startRecruitment(unitId, amount) {
+            if (amount <= 0) return;
+            const unitData = UNIT_DATA[unitId];
+            const totalCost = {};
+            for (const res in unitData.cost) {
+                totalCost[res] = unitData.cost[res] * amount;
+            }
+            
+            if (gameState.population.current + amount > gameState.population.max) {
+                alert("Not enough housing space!");
+                return;
+            }
+
+            if (checkCanAfford(totalCost)) {
+                deductResources(totalCost);
+                const existingJob = gameState.queues.recruitment.find(j => j.unitId === unitId);
+                if (existingJob) {
+                    existingJob.count += amount;
+                } else {
+                    gameState.queues.recruitment.push({
+                        unitId,
+                        count: amount,
+                        timeLeft: unitData.time,
+                        timePerUnit: unitData.time
+                    });
+                }
+                logMessage(`Queued ${amount}x ${unitData.name} for recruitment.`, 'event');
+                gameState.population.current += amount;
+            } else {
+                alert("Not enough resources!");
+            }
+        }
+
+        window.startAttack = function(tileIndex) {
+            hideModal();
+            const tile = gameState.world[tileIndex];
+            let totalAttackPower = 0;
+            for (const unitId in gameState.army) {
+                totalAttackPower += gameState.army[unitId] * UNIT_DATA[unitId].attack;
+            }
+
+            if (totalAttackPower === 0) {
+                logMessage('You have no army to attack with!', 'combat-loss');
+                return;
+            }
+
+            logMessage(`Attacking tile ${tileIndex} with ${totalAttackPower} power...`, 'event');
+            
+            // Simple combat simulation
+            const defensePower = tile.defense;
+            const outcome = totalAttackPower * (0.8 + Math.random() * 0.4) - defensePower;
+            
+            setTimeout(() => {
+                if (outcome > 0) { // Victory
+                    const loot = {
+                        wood: Math.floor(Math.random() * 100),
+                        food: Math.floor(Math.random() * 100),
+                        stone: Math.floor(Math.random() * 100),
+                    };
+                    logMessage(`🏆 Victory! You conquered tile ${tileIndex}.`, 'combat-win');
+                    logMessage(`Looted: 🌲${loot.wood} 🌾${loot.food} 🪨${loot.stone}`, 'resource');
+                    
+                    for(const res in loot) gameState.resources[res] += loot[res];
+                    
+                    tile.owner = 'player';
+                    tile.defense = 50; // Base defense for owned tiles
+                    renderWorldMapView();
+                } else { // Defeat
+                    const losses = {};
+                    let totalLosses = 0;
+                    for (const unitId in gameState.army) {
+                        const lostCount = Math.ceil(gameState.army[unitId] * (0.1 + Math.random() * 0.2));
+                        gameState.army[unitId] -= lostCount;
+                        if (lostCount > 0) {
+                            losses[unitId] = lostCount;
+                            totalLosses += lostCount;
+                        }
+                    }
+                    logMessage(`💀 Defeat! Your army was repelled from tile ${tileIndex}.`, 'combat-loss');
+                    if (totalLosses > 0) {
+                        let lossStr = Object.entries(losses).map(([id, count]) => `${count} ${UNIT_DATA[id].name}`).join(', ');
+                        logMessage(`You lost: ${lossStr}.`, 'combat-loss');
+                    }
+                    renderArmyView();
+                }
+            }, 2000); // Simulate travel time
+        }
+
+        // --- HELPERS --- //
+        function getBuildingCost(buildingId, level) {
+            const data = BUILDING_DATA[buildingId];
+            const cost = {};
+            for (const res in data.baseCost) {
+                cost[res] = Math.floor(data.baseCost[res] * Math.pow(data.costMultiplier, level - 1));
+            }
+            return cost;
+        }
+
+        function getBuildingTime(buildingId, level) {
+            const data = BUILDING_DATA[buildingId];
+            return Math.floor(data.baseTime * Math.pow(1.4, level - 1));
+        }
+
+        function checkCanAfford(cost) {
+            for (const res in cost) {
+                if (gameState.resources[res] < cost[res]) return false;
+            }
+            return true;
+        }
+
+        function deductResources(cost) {
+            for (const res in cost) {
+                gameState.resources[res] -= cost[res];
+            }
+        }
+
+        function logMessage(message, type = '') {
+            const logConsole = document.getElementById('log-console');
+            const time = new Date().toLocaleTimeString();
+            const msgEl = document.createElement('div');
+            msgEl.classList.add('log-message');
+            if (type) msgEl.classList.add(type);
+            msgEl.innerHTML = `<span>[${time}]</span> ${message}`;
+            logConsole.appendChild(msgEl);
+            logConsole.scrollTop = logConsole.scrollHeight;
+        }
+
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+            const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+            const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function generateWorldMap() {
+            const map = [];
+            for (let i = 0; i < WORLD_GRID_SIZE; i++) {
+                const r = Math.random();
+                if (r < 0.6) map.push({ terrain: 'plains', emoji: '🌱', defense: 20, owner: null });
+                else if (r < 0.8) map.push({ terrain: 'forest', emoji: '🌲', defense: 50, owner: null });
+                else if (r < 0.95) map.push({ terrain: 'mountains', emoji: '⛰️', defense: 100, owner: null });
+                else map.push({ terrain: 'river', emoji: '🌊', defense: 10, owner: null });
+            }
+            // Player's starting tile
+            const startIndex = Math.floor(WORLD_GRID_SIZE / 2);
+            map[startIndex] = { terrain: 'plains', emoji: '🌱', defense: 50, owner: 'player' };
+            return map;
+        }
+
+        function checkQuests() {
+            QUEST_DATA.forEach(questDef => {
+                const questState = gameState.quests.find(q => q.id === questDef.id);
+                if (!questState.completed && questDef.condition(gameState)) {
+                    questState.completed = true;
+                    for (const res in questDef.reward) {
+                        gameState.resources[res] += questDef.reward[res];
+                    }
+                    let rewardText = Object.entries(questDef.reward).map(([res, val]) => `${val} ${res}`).join(', ');
+                    logMessage(`Quest Completed: "${questDef.text}". Reward: ${rewardText}`, 'event');
+                    renderQuestView();
+                }
+            });
+        }
+
+        function checkDailyBonus() {
+            const today = new Date().toDateString();
+            if (gameState.lastLogin !== today) {
+                const bonus = { wood: 500, food: 500, stone: 300, gold: 100 };
+                for (const res in bonus) gameState.resources[res] += bonus[res];
+                gameState.lastLogin = today;
+                
+                let bonusText = Object.entries(bonus).map(([res, val]) => `${val} ${res}`).join(', ');
+                showInfoModal('🎁 Daily Login Bonus!', `Welcome back! You received: ${bonusText}`);
+                logMessage(`Received daily login bonus!`, 'event');
+                saveGame();
+            }
+        }
+
+        function triggerRandomEvent() {
+            const events = [
+                () => {
+                    const lostGold = Math.min(gameState.resources.gold, Math.floor(Math.random() * 100 + 50));
+                    gameState.resources.gold -= lostGold;
+                    logMessage(`Bandits attacked! You lost ${lostGold} gold.`, 'combat-loss');
+                    showInfoModal(' bandits Attack!', `Your city was raided by bandits! You lost ${lostGold} gold. Build up your walls and army to protect yourself.`);
+                },
+                () => {
+                    const foundFood = Math.floor(Math.random() * 200 + 100);
+                    gameState.resources.food += foundFood;
+                    logMessage(`A traveling merchant gifted you ${foundFood} food.`, 'resource');
+                },
+                () => {
+                    logMessage(`A bountiful harvest has increased food production for a short time.`, 'event');
+                    // This could be implemented with a temporary buff system
+                }
+            ];
+            events[Math.floor(Math.random() * events.length)]();
+        }
+
+        function calculatePowerScore() {
+            let score = 0;
+            // Resources
+            score += Math.floor((gameState.resources.wood + gameState.resources.food + gameState.resources.stone) / 10 + gameState.resources.gold);
+            // Buildings
+            gameState.city.forEach(b => {
+                if(b) score += b.level * 50;
+            });
+            // Army
+            for(const unitId in gameState.army) {
+                score += gameState.army[unitId] * (UNIT_DATA[unitId].attack + UNIT_DATA[unitId].defense);
+            }
+            return score;
+        }
+
+        function showFloatingText(text, element, colorClass) {
+            const rect = element.getBoundingClientRect();
+            const floatingText = document.createElement('div');
+            floatingText.className = `floating-text ${colorClass}`;
+            floatingText.textContent = text;
+            floatingText.style.left = `${rect.left + rect.width / 2 - 20}px`;
+            floatingText.style.top = `${rect.top - 20}px`;
+            document.body.appendChild(floatingText);
+            setTimeout(() => floatingText.remove(), 2000);
+        }
+
+        // --- Make functions globally accessible for inline onclick handlers --- //
+        window.startConstruction = startConstruction;
+        window.startRecruitment = startRecruitment;
+
+        // --- START THE GAME --- //
+        init();
+    });
+    </script>
+</body>
+</html>
